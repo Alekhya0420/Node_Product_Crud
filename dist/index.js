@@ -10,7 +10,6 @@ const express_1 = __importDefault(require("express"));
 const product_routes_1 = __importDefault(require("./routes/product.routes"));
 const auth_routes_1 = __importDefault(require("./routes/auth.routes"));
 const category_routes_1 = __importDefault(require("./routes/category.routes"));
-const supplier_routes_1 = __importDefault(require("./routes/supplier.routes"));
 const inventory_routes_1 = __importDefault(require("./routes/inventory.routes"));
 const dashboard_routes_1 = __importDefault(require("./routes/dashboard.routes"));
 const order_routes_1 = __importDefault(require("./routes/user/order.routes"));
@@ -31,7 +30,6 @@ app.get('/', (_req, res) => {
 app.use('/api/products', product_routes_1.default);
 app.use('/api/auth', auth_routes_1.default);
 app.use('/api/categories', category_routes_1.default);
-app.use('/api/supplier', supplier_routes_1.default);
 app.use('/api/inventory', inventory_routes_1.default);
 app.use('/api/dashboard', dashboard_routes_1.default);
 app.use('/api/order', order_routes_1.default);

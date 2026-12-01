@@ -13,11 +13,6 @@ const dashboardSchema = new mongoose_1.Schema({
         required: true,
         min: 0,
     },
-    totalSuppliers: {
-        type: Number,
-        required: true,
-        min: 0,
-    },
     totalInventoryItems: {
         type: Number,
         required: true,

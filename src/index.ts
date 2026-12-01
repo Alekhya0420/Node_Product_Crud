@@ -6,7 +6,6 @@ import mongoose from 'mongoose';
 import productRoutes from './routes/product.routes';
 import authRoutes from './routes/auth.routes'
 import categoryRoutes from './routes/category.routes'
-import supplierRoutes from './routes/supplier.routes'
 import inventoryRoutes from './routes/inventory.routes'
 import dashboardRoutes from './routes/dashboard.routes'
 import OrderRoutes from './routes/user/order.routes'
@@ -32,7 +31,6 @@ app.get('/', (_req: Request, res: Response) => {
 app.use('/api/products', productRoutes);
 app.use('/api/auth',authRoutes);
 app.use('/api/categories',categoryRoutes);
-app.use('/api/supplier',supplierRoutes);
 app.use('/api/inventory',inventoryRoutes);
 app.use('/api/dashboard',dashboardRoutes);
 app.use('/api/order',OrderRoutes)

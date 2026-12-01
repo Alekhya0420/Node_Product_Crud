@@ -5,7 +5,6 @@ export interface Product {
   price: number;
   status?: "active" | "inactive";
 
-  supplierId: Types.ObjectId | string;
   categoryId: Types.ObjectId | string;
 
   file?: {

@@ -8,30 +8,44 @@ const productSchema = new mongoose_1.Schema({
         required: true,
         trim: true,
     },
+    sku: {
+        type: String,
+        required: true,
+        trim: true,
+        uppercase: true,
+        unique: true,
+    },
+    description: {
+        type: String,
+        trim: true,
+    },
+    brand: {
+        type: String,
+        trim: true,
+    },
+    costPrice: {
+        type: Number,
+        required: true,
+        min: 0,
+    },
+    sellingPrice: {
+        type: Number,
+        required: true,
+        min: 0,
+    },
+    unit: {
+        type: String,
+        required: true,
+        trim: true,
+        default: "pcs",
+    },
     status: {
         type: String,
         enum: ["active", "inactive"],
         default: "active",
     },
-    price: {
-        type: Number,
-        required: true,
-    },
-    supplierId: {
-        type: mongoose_1.Schema.Types.ObjectId,
-        ref: "Supplier",
-        required: true,
-    },
-    categoryId: {
-        type: mongoose_1.Schema.Types.ObjectId,
-        ref: "Category",
-        required: true,
-    },
-    file: {
-        url: String,
-        originalName: String,
-        mimeType: String,
-    },
-}, { timestamps: true });
+}, {
+    timestamps: true,
+});
 exports.ProductModel = (0, mongoose_1.model)("Product", productSchema);
 //# sourceMappingURL=product.model.js.map

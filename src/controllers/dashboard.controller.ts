@@ -1,6 +1,5 @@
 import { ProductModel } from "../models/product.model";
 import { CategoryModel } from "../models/category.model";
-import { SupplierModel } from "../models/supplier.model";
 import { InventoryModel } from "../models/inventory.model";
 import { Request, Response } from "express";
 
@@ -24,9 +23,6 @@ export const getDashboardSummary = async (req: Request, res: Response) => {
       status: "inactive",
     });
 
-    // Suppliers
-    const totalSuppliers = await SupplierModel.countDocuments();
-
     // Inventory
     const totalInventory = await InventoryModel.countDocuments();
     const lowStock = await InventoryModel.countDocuments({
@@ -49,9 +45,6 @@ export const getDashboardSummary = async (req: Request, res: Response) => {
         total: totalCategories,
         active: activeCategories,
         inactive: inactiveCategories,
-      },
-      suppliers: {
-        total: totalSuppliers,
       },
       inventory: {
         total: totalInventory,
