@@ -1,14 +1,45 @@
-import jwt from "jsonwebtoken";
+import crypto from "crypto";
+import jwt, { JwtPayload } from "jsonwebtoken";
+import mongoose from "mongoose";
 
-const ACCESS_EXPIRY = "15m";
-const REFRESH_EXPIRY = "7d";
+export interface AuthTokenClaims extends JwtPayload {
+  id: string;
+  role: "admin" | "user";
+  sessionId: string;
+  familyId: string;
+  tokenType: "access" | "refresh";
+  jti: string;
+  exp: number;
+}
 
-export const generateAccessToken = (payload: object) =>
-  jwt.sign(payload, process.env.ACCESS_TOKEN_SECRET!, {
-    expiresIn: ACCESS_EXPIRY,
+export interface TokenIdentity {
+  id: string;
+  role: "admin" | "user";
+  sessionId: string;
+  familyId: string;
+}
+
+export const generateAccessToken = (payload: TokenIdentity) =>
+  jwt.sign({ ...payload, tokenType: "access" }, process.env.ACCESS_TOKEN_SECRET!, {
+    algorithm: "HS256", expiresIn: "15m", jwtid: crypto.randomUUID(),
   });
 
-export const generateRefreshToken = (payload: object) =>
-  jwt.sign(payload, process.env.REFRESH_TOKEN_SECRET!, {
-    expiresIn: REFRESH_EXPIRY,
+export const generateRefreshToken = (payload: TokenIdentity, tokenId: string) =>
+  jwt.sign({ ...payload, tokenType: "refresh" }, process.env.REFRESH_TOKEN_SECRET!, {
+    algorithm: "HS256", expiresIn: "7d", jwtid: tokenId,
   });
+
+export const verifyAuthToken = (token: string, type: "access" | "refresh"): AuthTokenClaims => {
+  const secret = type === "access" ? process.env.ACCESS_TOKEN_SECRET! : process.env.REFRESH_TOKEN_SECRET!;
+  const claims = jwt.verify(token, secret, { algorithms: ["HS256"] });
+  if (typeof claims === "string" || claims.tokenType !== type ||
+      !mongoose.isObjectIdOrHexString(claims.id) ||
+      !mongoose.isObjectIdOrHexString(claims.sessionId) ||
+      typeof claims.familyId !== "string" || !claims.familyId ||
+      !["admin", "user"].includes(claims.role) ||
+      typeof claims.exp !== "number" ||
+      (type === "refresh" && typeof claims.jti !== "string")) {
+    throw new Error("Invalid token claims");
+  }
+  return claims as AuthTokenClaims;
+};

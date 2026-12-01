@@ -1,29 +1,18 @@
 "use strict";
-// import { Request, Response, NextFunction } from "express";
-// import jwt from "jsonwebtoken";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.authMiddleware = void 0;
-const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
-const authMiddleware = (req, res, next) => {
+const auth_session_service_1 = require("../services/auth-session.service");
+const authMiddleware = async (req, res, next) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ message: "Authorization token missing" });
+    }
     try {
-        const authHeader = req.headers.authorization;
-        if (!authHeader || !authHeader.startsWith("Bearer ")) {
-            return res.status(401).json({
-                message: "Authorization token missing",
-            });
-        }
-        const token = authHeader.split(" ")[1];
-        const decoded = jsonwebtoken_1.default.verify(token, process.env.ACCESS_TOKEN_SECRET);
-        req.user = decoded;
+        req.user = await (0, auth_session_service_1.authenticateAccessToken)(authHeader.slice(7));
         next();
     }
-    catch (error) {
-        return res.status(401).json({
-            message: "Invalid or expired token",
-        });
+    catch {
+        return res.status(401).json({ message: "Invalid, expired or revoked session" });
     }
 };
 exports.authMiddleware = authMiddleware;

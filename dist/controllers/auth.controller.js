@@ -1,13 +1,10 @@
 "use strict";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.showProfile = exports.resetPassword = exports.verifyOtp = exports.forgotPasswordOTP = exports.logout = exports.refreshToken = exports.login = exports.register = void 0;
-const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
+exports.showProfile = exports.resetPassword = exports.verifyOtp = exports.forgotPasswordOTP = exports.getSessions = exports.logout = exports.refreshToken = exports.login = exports.register = void 0;
 const user_model_1 = require("../models/user.model");
 const hash_1 = require("../utils/hash");
-const jwt_1 = require("../utils/jwt");
+const auth_session_service_1 = require("../services/auth-session.service");
+const auth_session_model_1 = require("../models/auth-session.model");
 const mail_1 = require("../utils/mail");
 const conversation_model_1 = require("../models/socket/conversation.model");
 /** REGISTER */
@@ -60,21 +57,15 @@ const login = async (req, res) => {
         if (!isMatch) {
             return res.status(401).json({ message: "Invalid credentials" });
         }
-        const accessToken = (0, jwt_1.generateAccessToken)({ id: user._id, role: user.role });
-        const refreshToken = (0, jwt_1.generateRefreshToken)({
-            id: user._id,
-            role: user.role,
-        });
-        user.refreshToken = refreshToken;
-        await user.save();
+        const pair = await (0, auth_session_service_1.createLoginSession)({ id: user.id, role: user.role }, req.get("user-agent") || "");
+        res.set("Cache-Control", "no-store");
         return res.status(200).json({
             statusCode: 200,
             message: "User logged in successfully",
             data: {
                 email: user.email,
                 name: user.name,
-                accessToken,
-                refreshToken,
+                ...pair,
             },
         });
     }
@@ -83,45 +74,48 @@ const login = async (req, res) => {
     }
 };
 exports.login = login;
-/** REFRESH TOKEN */
+/** Rotate the refresh token and extend its expiry by seven days. */
 const refreshToken = async (req, res) => {
     try {
-        const { refreshToken } = req.body;
-        if (!refreshToken) {
+        const token = req.body?.refreshToken;
+        if (typeof token !== "string" || !token) {
             return res.status(401).json({ message: "Refresh token required" });
         }
-        const user = await user_model_1.UserModel.findOne({ refreshToken });
-        if (!user) {
-            return res.status(403).json({ message: "Invalid refresh token" });
-        }
-        jsonwebtoken_1.default.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET, () => { });
-        const newAccessToken = (0, jwt_1.generateAccessToken)({ id: user._id });
-        return res.status(200).json({
-            accessToken: newAccessToken,
-        });
+        const pair = await (0, auth_session_service_1.rotateRefreshToken)(token);
+        res.set("Cache-Control", "no-store");
+        return res.status(200).json(pair);
     }
     catch (error) {
-        return res.status(403).json({ message: "Token refresh failed" });
+        if (error instanceof Error && ["JsonWebTokenError", "TokenExpiredError", "NotBeforeError", "SessionAuthError"].includes(error.name)) {
+            return res.status(401).json({ message: "Invalid, expired or reused refresh token. Login again" });
+        }
+        return res.status(500).json({ message: "Token refresh failed" });
     }
 };
 exports.refreshToken = refreshToken;
-/** LOGOUT */
+/** Logout means revoke every browser/device session for this account. */
 const logout = async (req, res) => {
     try {
-        const { refreshToken } = req.body;
-        if (!refreshToken) {
-            return res.status(400).json({ message: "Refresh token required" });
-        }
-        await user_model_1.UserModel.updateOne({ refreshToken }, { $unset: { refreshToken: 1 } });
-        return res.status(200).json({
-            message: "Logged out successfully",
-        });
+        await (0, auth_session_service_1.revokeAllUserSessions)(req.user.id);
+        return res.status(200).json({ message: "Logged out from all sessions" });
     }
-    catch (error) {
+    catch {
         return res.status(500).json({ message: "Logout failed" });
     }
 };
 exports.logout = logout;
+const getSessions = async (req, res) => {
+    try {
+        const sessions = await auth_session_model_1.AuthSessionModel.find({
+            userId: req.user.id, revoked: false, expiresAt: { $gt: new Date() },
+        }).select("_id familyId userAgent lastActiveAt expiresAt createdAt").sort({ createdAt: -1 });
+        return res.status(200).json({ data: sessions, currentSessionId: req.user.sessionId });
+    }
+    catch {
+        return res.status(500).json({ message: "Failed to fetch sessions" });
+    }
+};
+exports.getSessions = getSessions;
 /** FORGOT PASSWORD */
 const forgotPasswordOTP = async (req, res) => {
     try {
@@ -210,8 +204,8 @@ const resetPassword = async (req, res) => {
         user.otp = undefined;
         user.otpExpiry = undefined;
         user.otpVerified = false;
-        user.refreshToken = undefined;
         await user.save();
+        await (0, auth_session_service_1.revokeAllUserSessions)(user.id);
         return res.status(200).json({
             message: "Password reset successful",
         });
@@ -227,33 +221,16 @@ exports.resetPassword = resetPassword;
 //Profile Api
 const showProfile = async (req, res) => {
     try {
-        const authHeader = req.headers.authorization;
-        //Check if token exists
-        if (!authHeader || !authHeader.startsWith("Bearer ")) {
-            return res.status(401).json({ message: "Access token required" });
-        }
-        const token = authHeader.split(" ")[1];
-        //Verify token
-        const decoded = jsonwebtoken_1.default.verify(token, process.env.ACCESS_TOKEN_SECRET);
-        console.info("decoded is", decoded);
-        //Find user(excluding all of the fields which i have shown)
-        const user = await user_model_1.UserModel.findById(decoded.id).select("-password -refreshToken -otp -otpExpiry");
-        console.info("user is", user);
-        if (!user) {
+        const user = await user_model_1.UserModel.findById(req.user.id).select("name email");
+        if (!user)
             return res.status(404).json({ message: "User not found" });
-        }
-        //Return profile data
         return res.status(200).json({
             message: "Profile fetched successfully",
-            data: {
-                id: user._id,
-                name: user.name,
-                email: user.email,
-            },
+            data: { id: user._id, name: user.name, email: user.email },
         });
     }
-    catch (error) {
-        return res.status(401).json({ message: "Invalid or expired token" });
+    catch {
+        return res.status(500).json({ message: "Failed to fetch profile" });
     }
 };
 exports.showProfile = showProfile;
