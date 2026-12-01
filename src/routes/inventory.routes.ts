@@ -14,25 +14,25 @@ import { authorize } from "../middlewares/role.middlewares";
 
 const router = Router();
 
-/* VIEW INVENTORY (Admin + User) */
+/* Inventory access is admin-only. */
 router.get(
   "/getAllInventories",
   authMiddleware,
-  authorize("admin", "user"),
+  authorize("admin"),
   getInventories,
 );
 
 router.get(
   "/low-stock",
   authMiddleware,
-  authorize("admin", "user"),
+  authorize("admin"),
   getLowStockInventory,
 );
 
 router.get(
   "/:id",
   authMiddleware,
-  authorize("admin", "user"),
+  authorize("admin"),
   getInventoryById,
 );
 

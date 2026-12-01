@@ -1,65 +1,23 @@
 import { Router } from "express";
-
 import {
-  createInventory,
-  getInventories,
-  getInventoryById,
-  updateInventory,
-  deleteInventory,
-  getLowStockInventory,
-} from "../controllers/inventory.controller";
-
+  createProduct,
+  getAllProducts,
+  getOneProduct,
+  updateProduct,
+  deleteProduct,
+  bulkDeleteProduct,
+} from "../controllers/product.controller";
 import { authMiddleware } from "../middlewares/auth.middleware";
 import { authorize } from "../middlewares/role.middlewares";
 
 const router = Router();
 
-// Get all inventory
-router.get(
-  "/",
-  authMiddleware,
-  authorize("admin", "user"),
-  getInventories
-);
-
-// Get inventory by ID
-router.get(
-  "/:id",
-  authMiddleware,
-  authorize("admin", "user"),
-  getInventoryById
-);
-
-// Create inventory
-router.post(
-  "/",
-  authMiddleware,
-  authorize("admin"),
-  createInventory
-);
-
-// Update inventory
-router.patch(
-  "/:id",
-  authMiddleware,
-  authorize("admin"),
-  updateInventory
-);
-
-// Delete inventory
-router.delete(
-  "/:id",
-  authMiddleware,
-  authorize("admin"),
-  deleteInventory
-);
-
-// Get low-stock inventory
-router.get(
-  "/low-stock",
-  authMiddleware,
-  authorize("admin", "user"),
-  getLowStockInventory
-);
+router.get("/", authMiddleware, authorize("admin", "user"), getAllProducts);
+router.get("/:id", authMiddleware, authorize("admin", "user"), getOneProduct);
+router.post("/", authMiddleware, authorize("admin"), createProduct);
+router.patch("/:id", authMiddleware, authorize("admin"), updateProduct);
+// Static paths must come before /:id.
+router.delete("/bulk", authMiddleware, authorize("admin"), bulkDeleteProduct);
+router.delete("/:id", authMiddleware, authorize("admin"), deleteProduct);
 
 export default router;
