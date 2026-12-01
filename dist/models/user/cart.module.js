@@ -18,11 +18,13 @@ const cartSchema = new mongoose_1.Schema({
             },
             quantity: {
                 type: Number,
+                required: true,
                 default: 1,
                 min: 1,
+                validate: { validator: Number.isSafeInteger, message: "Quantity must be an integer" },
             },
         },
     ],
-}, { timestamps: true });
+}, { timestamps: true, optimisticConcurrency: true });
 exports.CartModel = (0, mongoose_1.model)("Cart", cartSchema);
 //# sourceMappingURL=cart.module.js.map

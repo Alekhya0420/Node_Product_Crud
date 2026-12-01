@@ -20,12 +20,15 @@ const orderSchema = new Schema<OrderDocument>(
     },
     items: [
       {
-        productId: { type: Schema.Types.ObjectId, ref: "Product" },
-        quantity: Number,
-        price: Number,
+        productId: { type: Schema.Types.ObjectId, ref: "Product", required: true },
+        quantity: {
+          type: Number, required: true, min: 1,
+          validate: { validator: Number.isSafeInteger, message: "Quantity must be an integer" },
+        },
+        price: { type: Number, required: true, min: 0 },
       },
     ],
-    totalAmount: Number,
+    totalAmount: { type: Number, required: true, min: 0 },
     status: {
       type: String,
       enum: ["pending", "shipped", "delivered"],

@@ -25,13 +25,15 @@ const cartSchema = new Schema<CartDocument>(
         },
         quantity: {
           type: Number,
+          required: true,
           default: 1,
           min: 1,
+          validate: { validator: Number.isSafeInteger, message: "Quantity must be an integer" },
         },
       },
     ],
   },
-  { timestamps: true }
+  { timestamps: true, optimisticConcurrency: true }
 );
 
 export const CartModel = model<CartDocument>("Cart", cartSchema);
