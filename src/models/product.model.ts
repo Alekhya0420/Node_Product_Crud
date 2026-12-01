@@ -1,21 +1,18 @@
-import { Schema, model, Document, Types } from "mongoose";
 
-export interface ProductDocument extends Document {
+import { Schema, model, Document } from "mongoose";
+
+export interface productDocument extends Document {
   name: string;
+  sku: string;
+  description?: string;
+  brand?: string;
+  costPrice: number;
+  sellingPrice: number;
+  unit: string;
   status: "active" | "inactive";
-  price: number;
-
-  supplierId: Types.ObjectId;
-  categoryId: Types.ObjectId;
-
-  file?: {
-    url: string;
-    originalName: string;
-    mimeType: string;
-  };
 }
 
-const productSchema = new Schema<ProductDocument>(
+const productSchema = new Schema<productDocument>(
   {
     name: {
       type: String,
@@ -23,40 +20,56 @@ const productSchema = new Schema<ProductDocument>(
       trim: true,
     },
 
+    sku: {
+      type: String,
+      required: true,
+      trim: true,
+      uppercase: true,
+      unique: true,
+    },
+
+    description: {
+      type: String,
+      trim: true,
+    },
+
+    brand: {
+      type: String,
+      trim: true,
+    },
+
+    costPrice: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+
+    sellingPrice: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+
+    unit: {
+      type: String,
+      required: true,
+      trim: true,
+      default: "pcs",
+    },
+
     status: {
       type: String,
       enum: ["active", "inactive"],
       default: "active",
     },
-
-    price: {
-      type: Number,
-      required: true,
-    },
-
-    supplierId: {
-      type: Schema.Types.ObjectId,
-      ref: "Supplier",
-      required: true,
-    },
-
-    categoryId: {
-      type: Schema.Types.ObjectId,
-      ref: "Category",
-      required: true,
-    },
-
-    file: {
-      url: String,
-      originalName: String,
-      mimeType: String,
-    },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+  },
 );
 
-export const ProductModel = model<ProductDocument>(
+export const ProductModel = model<productDocument>(
   "Product",
-  productSchema
+  productSchema,
 );
 

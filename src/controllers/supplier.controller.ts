@@ -1,178 +1,311 @@
 import { Request, Response } from "express";
-import { SupplierModel } from "../models/supplier.model";
-import { ProductModel } from "../models/product.model";
 import mongoose from "mongoose";
+import { SupplierModel } from "../models/supplier.model";
 
-//Creating supplier
+// CREATE SUPPLIER
 export const createSupplier = async (req: Request, res: Response) => {
   try {
-    const { name, products } = req.body;
-    if (!name || !Array.isArray(products) || products.length === 0) {
-      return res
-        .status(400)
-        .json({ message: "name and product is requied here" });
-    }
-    const supplierPreset = await SupplierModel.findOne({ name });
-    if (supplierPreset) {
-      return res.status(409).json({
-        message:
-          "Supplier is already present,you can't create supplier with same name",
+    const { name, email, phone, address } = req.body;
+
+    // Validation
+    if (!name || typeof name !== "string" || !name.trim()) {
+      return res.status(400).json({
+        message: "Supplier name is required",
       });
     }
-    const productConflict = await SupplierModel.findOne({
-      products: { $in: products },
+
+    // Check duplicate supplier
+    const supplierPresent = await SupplierModel.findOne({
+      name: name.trim().toLowerCase(),
     });
-    if (productConflict) {
+
+    if (supplierPresent) {
       return res.status(409).json({
-        message: "This product has already supplied by another supplier",
+        message: "Supplier already exists",
       });
     }
-    const supplier = await SupplierModel.create({ name, products });
-    return res
-      .status(201)
-      .json({ message: "supplier created successfully", data: supplier });
-  } catch (error) {
-    console.info("Error is", error);
-    res.status(500).json({ message: "Failed to create supplier" });
+
+    // Create supplier
+    const supplier = await SupplierModel.create({
+      name,
+      email,
+      phone,
+      address,
+    });
+
+    return res.status(201).json({
+      message: "Supplier created successfully",
+      data: supplier,
+    });
+  } catch (error: any) {
+    // Handle duplicate-key error
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "Supplier already exists",
+      });
+    }
+
+    console.error("Supplier creation error:", error);
+
+    return res.status(500).json({
+      message: "Failed to create supplier",
+    });
   }
 };
 
-// GET all suppliers
+
+// GET ALL SUPPLIERS
 export const getAllSupplier = async (req: Request, res: Response) => {
   try {
-    const suppliers = await SupplierModel.find().populate("products"); // populate product details
+    // Pagination
+    const page = Math.max(parseInt(req.query.page as string) || 1, 1);
 
-    if (!suppliers || suppliers.length === 0) {
-      return res.status(404).json({ message: "No suppliers found" });
+    const limit = Math.min(
+      Math.max(parseInt(req.query.limit as string) || 10, 1),
+      100
+    );
+
+    const skip = (page - 1) * limit;
+
+    // Filters
+    const search = req.query.search as string;
+    const status = req.query.status as string;
+
+    const filter: any = {};
+
+    // Search by name
+    if (search) {
+      filter.name = {
+        $regex: search,
+        $options: "i",
+      };
     }
 
+    // Filter by status
+    if (status && ["active", "inactive"].includes(status)) {
+      filter.status = status;
+    }
+
+    // Query suppliers
+    const suppliers = await SupplierModel.find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    // Count total matching suppliers
+    const total = await SupplierModel.countDocuments(filter);
+
     return res.status(200).json({
-      message: "Suppliers fetched successfully",
+      totalData: {
+        totalDocs: total,
+        currentPage: page,
+        totalPages: Math.ceil(total / limit),
+        limit,
+      },
       data: suppliers,
     });
   } catch (error) {
-    console.error("Error is", error);
-    return res.status(500).json({ message: "Failed to fetch suppliers" });
+    console.error("Get suppliers error:", error);
+
+    return res.status(500).json({
+      message: "Failed to fetch suppliers",
+    });
   }
 };
 
-//Get information per supplier
+
+// GET ONE SUPPLIER
 export const getOneSupplier = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const SupplierInfo = await SupplierModel.findById(id).populate(
-      "products",
-      "name price file",
-    );
-    if (!SupplierInfo) {
-      return res.status(404).json({ message: "Supplier is not present" });
+
+    // Validate ID
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        message: "Invalid supplier ID",
+      });
     }
 
-    res.status(200).json({
-      message: "Supplier information get successfully",
-      data: SupplierInfo,
-    });
+    const supplier = await SupplierModel.findById(id);
+
+    if (!supplier) {
+      return res.status(404).json({
+        message: "Supplier not found",
+      });
+    }
+
+    return res.status(200).json(supplier);
   } catch (error) {
-    res.status(500).json({ message: "Supplier information has not found" });
+    console.error("Get supplier error:", error);
+
+    return res.status(500).json({
+      message: "Failed to fetch supplier",
+    });
   }
 };
 
-//update information per supplier
+
+// UPDATE SUPPLIER
 export const getUpdateSupplier = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const { name, products } = req.body;
+    const { name, email, phone, address, status } = req.body;
 
-    if (!Array.isArray(products) || products.length == 0) {
-      return res.status(400).json({ message: "Products can't be empty" });
+    // Validate ID
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        message: "Invalid supplier ID",
+      });
     }
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ message: "Supplier id is invalid" });
+    // Validate name
+    if (!name || typeof name !== "string" || !name.trim()) {
+      return res.status(400).json({
+        message: "Supplier name is required",
+      });
     }
-    if (!name || name.trim() === "") {
-      return res.status(400).json({ message: "Name can't be blank" });
+
+    // Validate status
+    if (status && !["active", "inactive"].includes(status)) {
+      return res.status(400).json({
+        message: "Status must be active or inactive",
+      });
     }
-    const updatedSupplier = await SupplierModel.findByIdAndUpdate(
+
+    // Check if supplier exists
+    const existingSupplier = await SupplierModel.findById(id);
+
+    if (!existingSupplier) {
+      return res.status(404).json({
+        message: "Supplier not found",
+      });
+    }
+
+    // Check duplicate name excluding current supplier
+    const duplicateName = await SupplierModel.findOne({
+      name: name.trim().toLowerCase(),
+      _id: { $ne: id },
+    });
+
+    if (duplicateName) {
+      return res.status(409).json({
+        message: "Supplier name already exists",
+      });
+    }
+
+    // Update supplier
+    const supplier = await SupplierModel.findByIdAndUpdate(
       id,
       {
         name,
-        products,
+        email,
+        phone,
+        address,
+        status,
       },
       {
         new: true,
-      },
+        runValidators: true,
+      }
     );
-    if (!updatedSupplier) {
-      return res.status(404).json({ message: "supplier not found" });
-    }
-    res.status(200).json({
+
+    return res.status(200).json({
       message: "Supplier updated successfully",
-      data: updatedSupplier,
+      data: supplier,
     });
-  } catch (error) {
-    console.error("Error is", error);
+  } catch (error: any) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "Supplier name already exists",
+      });
+    }
+
+    console.error("Update supplier error:", error);
+
     return res.status(500).json({
       message: "Failed to update supplier",
     });
   }
 };
-//delete supplier
+
+
+// DELETE ONE SUPPLIER
 export const deleteSupplier = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ message: "Supplier id is invalid" });
+
+    // Validate ID
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        message: "Invalid supplier ID",
+      });
     }
-    const deletedSupplier = await SupplierModel.findByIdAndDelete(id);
-    if (!deletedSupplier) {
-      return res.status(404).json({ message: "Supplier not found" });
+
+    const supplier = await SupplierModel.findByIdAndDelete(id);
+
+    if (!supplier) {
+      return res.status(404).json({
+        message: "Supplier not found",
+      });
     }
-    res.status(200).json({
-      message: "Supplier has deleted successfully",
+
+    return res.status(200).json({
+      message: "Supplier deleted successfully",
     });
   } catch (error) {
-    res.status(500).json({ message: "Supplier can't be deleted" });
+    console.error("Delete supplier error:", error);
+
+    return res.status(500).json({
+      message: "Failed to delete supplier",
+    });
   }
 };
 
-//bulk delete supplier
+
+// BULK DELETE SUPPLIERS
 export const bulkDeleteSupplier = async (req: Request, res: Response) => {
   try {
     const { ids } = req.body;
 
-    // validate ids array
+    // Validate IDs array
     if (!Array.isArray(ids) || ids.length === 0) {
       return res.status(400).json({
-        message: "Ids must be a non-empty array",
+        message: "Supplier IDs are required",
       });
     }
-    // validate each id
-    for (const id of ids) {
-      if (!mongoose.Types.ObjectId.isValid(id)) {
-        return res.status(400).json({
-          message: `Invalid supplier id: ${id}`,
-        });
-      }
+
+    // Validate each ID
+    const invalidIds = ids.filter(
+      (id: string) => !mongoose.isValidObjectId(id)
+    );
+
+    if (invalidIds.length > 0) {
+      return res.status(400).json({
+        message: "One or more supplier IDs are invalid",
+        invalidIds,
+      });
     }
+
+    // Delete suppliers
     const result = await SupplierModel.deleteMany({
       _id: { $in: ids },
     });
+
     if (result.deletedCount === 0) {
       return res.status(404).json({
         message: "No suppliers found to delete",
       });
     }
-    console.info("supplier ids are", result);
 
     return res.status(200).json({
       message: "Suppliers deleted successfully",
       deletedCount: result.deletedCount,
     });
   } catch (error) {
-    console.error("Error is", error);
+    console.error("Bulk delete supplier error:", error);
+
     return res.status(500).json({
-      message: "Suppliers can't be deleted",
+      message: "Failed to delete suppliers",
     });
   }
 };

@@ -1,17 +1,24 @@
-import { Schema, model, Document, Types } from "mongoose";
 
-export interface ICategory extends Document {
+import { Schema, model, Document } from "mongoose";
+
+export interface categoryDocument extends Document {
   name: string;
+  description?: string;
   status: "active" | "inactive";
-  products: Types.ObjectId[];
 }
 
-const CategorySchema = new Schema<ICategory>(
+const categorySchema = new Schema<categoryDocument>(
   {
     name: {
       type: String,
       required: true,
+      trim: true,
+      lowercase: true,
       unique: true,
+    },
+
+    description: {
+      type: String,
       trim: true,
     },
 
@@ -20,16 +27,13 @@ const CategorySchema = new Schema<ICategory>(
       enum: ["active", "inactive"],
       default: "active",
     },
-    products: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: "Product",
-      },
-    ],
   },
   {
     timestamps: true,
   },
 );
 
-export const CategoryModel = model<ICategory>("Category", CategorySchema);
+export const CategoryModel = model<categoryDocument>(
+  "Category",
+  categorySchema,
+);

@@ -2,8 +2,10 @@ import { Schema, model, Document } from "mongoose";
 
 export interface supplierDocument extends Document {
   name: string;
+  email?: string;
+  phone?: string;
+  address?: string;
   status: "active" | "inactive";
-  products: Schema.Types.ObjectId[];
 }
 
 const supplierSchema = new Schema<supplierDocument>(
@@ -12,25 +14,38 @@ const supplierSchema = new Schema<supplierDocument>(
       type: String,
       required: true,
       trim: true,
-      unique:true,
-      lowercase:true
+      lowercase: true,
+      unique: true,
     },
+
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+    },
+
+    phone: {
+      type: String,
+      trim: true,
+    },
+
+    address: {
+      type: String,
+      trim: true,
+    },
+
     status: {
       type: String,
       enum: ["active", "inactive"],
-      trim: true,
-      default: "active"
+      default: "active",
     },
-    products: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: "Product",
-      },
-    ],
   },
   {
     timestamps: true,
   },
 );
 
-export const SupplierModel = model<supplierDocument>("Supplier",supplierSchema);
+export const SupplierModel = model<supplierDocument>(
+  "Supplier",
+  supplierSchema,
+);

@@ -1,241 +1,457 @@
+
 import { Request, Response } from "express";
 import mongoose from "mongoose";
 import { ProductModel } from "../models/product.model";
-import { Product } from "../types/product.type";
-import fs from "fs";
-import path from "path";
 
-
-export const getProducts = async (req: Request, res: Response) => {
+// CREATE PRODUCT
+export const createProduct = async (
+  req: Request,
+  res: Response,
+) => {
   try {
-    // pagination
-    const page = Math.max(parseInt(req.query.page as string) || 1, 1);
+    const {
+      name,
+      sku,
+      description,
+      brand,
+      costPrice,
+      sellingPrice,
+      unit,
+    } = req.body;
+
+    // Required field validation
+    if (
+      !name ||
+      typeof name !== "string" ||
+      !name.trim()
+    ) {
+      return res.status(400).json({
+        message: "Product name is required",
+      });
+    }
+
+    if (
+      !sku ||
+      typeof sku !== "string" ||
+      !sku.trim()
+    ) {
+      return res.status(400).json({
+        message: "SKU is required",
+      });
+    }
+
+    if (
+      costPrice === undefined ||
+      sellingPrice === undefined ||
+      !Number.isFinite(Number(costPrice)) ||
+      !Number.isFinite(Number(sellingPrice)) ||
+      Number(costPrice) < 0 ||
+      Number(sellingPrice) < 0
+    ) {
+      return res.status(400).json({
+        message: "Valid costPrice and sellingPrice are required",
+      });
+    }
+
+    // Normalize SKU
+    const normalizedSKU = sku.trim().toUpperCase();
+
+    // Check duplicate SKU
+    const existingProduct = await ProductModel.findOne({
+      sku: normalizedSKU,
+    });
+
+    if (existingProduct) {
+      return res.status(409).json({
+        message: "Product with this SKU already exists",
+      });
+    }
+
+    const product = await ProductModel.create({
+      name: name.trim(),
+      sku: normalizedSKU,
+      description,
+      brand,
+      costPrice: Number(costPrice),
+      sellingPrice: Number(sellingPrice),
+      unit: unit || "pcs",
+    });
+
+    return res.status(201).json({
+      message: "Product created successfully",
+      data: product,
+    });
+  } catch (error: any) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "SKU already exists",
+      });
+    }
+
+    return res.status(500).json({
+      message: "Failed to create product",
+      error: error.message,
+    });
+  }
+};
+
+// GET ALL PRODUCTS
+export const getAllProducts = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    const page = Math.max(Number(req.query.page) || 1, 1);
+
     const limit = Math.min(
-      Math.max(parseInt(req.query.limit as string) || 10, 1),
-      100
+      Math.max(Number(req.query.limit) || 10, 1),
+      100,
     );
+
     const skip = (page - 1) * limit;
 
-    // filters
-    const search = req.query.search as string;
-    const status = req.query.status as string;
-    const supplierId = req.query.supplierId as string;
-    const categoryId = req.query.categoryId as string;
+    const { search, status, minPrice, maxPrice } = req.query;
 
     const filter: any = {};
 
-    // search by name
-    if (search) {
-      filter.name = { $regex: search, $options: "i" };
+    // Search by name, SKU or brand
+    if (search && typeof search === "string") {
+      const searchValue = search.trim();
+
+      filter.$or = [
+        { name: { $regex: searchValue, $options: "i" } },
+        { sku: { $regex: searchValue, $options: "i" } },
+        { brand: { $regex: searchValue, $options: "i" } },
+      ];
     }
 
-    // filter by status
-    if (status && ["active", "inactive"].includes(status)) {
+    // Filter by status
+    if (status === "active" || status === "inactive") {
       filter.status = status;
     }
 
-    // filter by supplier
-    if (supplierId && mongoose.isValidObjectId(supplierId)) {
-      filter.supplierId = supplierId;
-    }
+    // Filter by minimum price
+    if (minPrice !== undefined) {
+      const min = Number(minPrice);
 
-    // filter by category
-    if (categoryId && mongoose.isValidObjectId(categoryId)) {
-      filter.categoryId = categoryId;
-    }
-
-    // query
-    const products = await ProductModel.find(filter)
-      .populate("supplierId", "name status")
-      .populate("categoryId", "name status")
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit);
-
-    const total = await ProductModel.countDocuments(filter);
-
-    res.status(200).json({
-      totalData: {
-        totalDocs: total,
-        currentPage: page,
-        totalPages: Math.ceil(total / limit),
-        limit,
-      },
-      data: products,
-    });
-  } catch (error) {
-    res.status(500).json({ message: "Failed to fetch products" });
-  }
-};
-
-export const getProductById = async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-
-    if (!mongoose.isValidObjectId(id)) {
-      return res.status(400).json({ message: "Invalid product id" });
-    }
-
-    const product = await ProductModel.findById(id)
-      .populate("supplierId", "name status")
-      .populate("categoryId", "name status");
-
-    if (!product) {
-      return res.status(404).json({ message: "Product not found" });
-    }
-
-    res.status(200).json(product);
-  } catch (error) {
-    res.status(500).json({ message: "Failed to fetch product" });
-  }
-};
-
-
-export const createProduct = async (req: Request, res: Response) => {
-  try {
-    const { name, price, status, supplierId, categoryId } = req.body;
-
-    if (!name || typeof name !== "string" || !name.trim() || price === undefined || !supplierId || !categoryId) {
-      return res.status(400).json({
-        message: "Name, price, supplierId and categoryId are required",
-      });
-    }
- 
-    const nameExisting = await ProductModel.findOne({name});
-    if (nameExisting) {
-      return res.status(409).json({
-        message: "Product name is already present, please use another name",
-      });
-    }
-
-    if (!mongoose.isValidObjectId(supplierId) || !mongoose.isValidObjectId(categoryId)) {
-      return res.status(400).json({
-        message: "Invalid supplierId or categoryId",
-      });
-    }
-
-    const productData: Product = {
-      name,
-      price,
-      status,
-      supplierId,
-      categoryId,
-    };
-
-    if (req.file) {
-      productData.file = {
-        url: (req.file as any).location,
-        originalName: req.file.originalname,
-        mimeType: req.file.mimetype,
-      };
-    }
-
-    const product = await ProductModel.create(productData);
-    res.status(201).json(product);
-  } catch {
-    res.status(500).json({ message: "Failed to create product" });
-  }
-};
-
-
-export const updateProduct = async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-
-    if (!mongoose.isValidObjectId(id)) {
-      return res.status(400).json({ message: "Invalid product id" });
-    }
-
-    // Get existing product FIRST
-    const existingProduct = await ProductModel.findById(id);
-
-    if (!existingProduct) {
-      return res.status(404).json({ message: "Product not found" });
-    }
-
-    const updateData: any = { ...req.body };
-    // If new image uploaded → delete old image
-    if (req.file) {
-      if (existingProduct.file?.url) {
-        const oldImagePath = path.join(process.cwd(), existingProduct.file.url);
-
-        fs.unlink(oldImagePath, (err) => {
-          if (err) console.warn("Old image delete failed:", err.message);
+      if (!Number.isFinite(min) || min < 0) {
+        return res.status(400).json({
+          message: "Invalid minimum price",
         });
       }
 
-      updateData.file = {
-        url: (req.file as any).location,
-        originalName: req.file.originalname,
-        mimeType: req.file.mimetype,
+      filter.sellingPrice = {
+        ...filter.sellingPrice,
+        $gte: min,
       };
     }
 
-    // 3️⃣ Update product
-    const product = await ProductModel.findByIdAndUpdate(id, updateData, {
-      new: true,
-    })
-      .populate("supplierId", "name status")
-      .populate("categoryId", "name status");
+    // Filter by maximum price
+    if (maxPrice !== undefined) {
+      const max = Number(maxPrice);
 
-    res.status(200).json(product);
-  } catch {
-    res.status(500).json({ message: "Failed to update product" });
+      if (!Number.isFinite(max) || max < 0) {
+        return res.status(400).json({
+          message: "Invalid maximum price",
+        });
+      }
+
+      filter.sellingPrice = {
+        ...filter.sellingPrice,
+        $lte: max,
+      };
+    }
+
+    // Check minPrice is not greater than maxPrice
+    if (
+      minPrice !== undefined &&
+      maxPrice !== undefined &&
+      Number(minPrice) > Number(maxPrice)
+    ) {
+      return res.status(400).json({
+        message: "minPrice cannot be greater than maxPrice",
+      });
+    }
+
+    const [products, totalData] = await Promise.all([
+      ProductModel.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+
+      ProductModel.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
+      message: "Products fetched successfully",
+      page,
+      limit,
+      totalData,
+      totalPages: Math.ceil(totalData / limit),
+      data: products,
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      message: "Failed to fetch products",
+      error: error.message,
+    });
   }
 };
 
-
-export const deleteProduct = async (req: Request, res: Response) => {
+// GET SINGLE PRODUCT
+export const getOneProduct = async (
+  req: Request,
+  res: Response,
+) => {
   try {
     const { id } = req.params;
 
-    if (!mongoose.isValidObjectId(id)) {
-      return res.status(400).json({ message: "Invalid product id" });
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid product ID",
+      });
+    }
+
+    const product = await ProductModel.findById(id);
+
+    if (!product) {
+      return res.status(404).json({
+        message: "Product not found",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Product fetched successfully",
+      data: product,
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      message: "Failed to fetch product",
+      error: error.message,
+    });
+  }
+};
+
+// UPDATE PRODUCT
+export const updateProduct = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    const { id } = req.params;
+
+    const {
+      name,
+      sku,
+      description,
+      brand,
+      costPrice,
+      sellingPrice,
+      unit,
+      status,
+    } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid product ID",
+      });
+    }
+
+    // Check product existence
+    const productExists = await ProductModel.findById(id);
+
+    if (!productExists === null) {
+      return res.status(404).json({
+        message: "Product not found",
+      });
+    }
+
+    // Validate name if provided
+    if (
+      name !== undefined &&
+      (typeof name !== "string" || !name.trim())
+    ) {
+      return res.status(400).json({
+        message: "Product name cannot be empty",
+      });
+    }
+
+    // Validate SKU if provided
+    if (
+      sku !== undefined &&
+      (typeof sku !== "string" || !sku.trim())
+    ) {
+      return res.status(400).json({
+        message: "SKU cannot be empty",
+      });
+    }
+
+    // Validate prices if provided
+    if (costPrice !== undefined) {
+      if (
+        !Number.isFinite(Number(costPrice)) ||
+        Number(costPrice) < 0
+      ) {
+        return res.status(400).json({
+          message: "Invalid costPrice",
+        });
+      }
+    }
+
+    if (sellingPrice !== undefined) {
+      if (
+        !Number.isFinite(Number(sellingPrice)) ||
+        Number(sellingPrice) < 0
+      ) {
+        return res.status(400).json({
+          message: "Invalid sellingPrice",
+        });
+      }
+    }
+
+    // Validate status
+    if (
+      status !== undefined &&
+      !["active", "inactive"].includes(status)
+    ) {
+      return res.status(400).json({
+        message: "Invalid product status",
+      });
+    }
+
+    // Normalize SKU if provided
+    const normalizedSKU =
+      sku !== undefined ? sku.trim().toUpperCase() : undefined;
+
+    // Check duplicate SKU excluding current product
+    if (normalizedSKU) {
+      const duplicateSKU = await ProductModel.findOne({
+        sku: normalizedSKU,
+        _id: { $ne: id },
+      });
+
+      if (duplicateSKU) {
+        return res.status(409).json({
+          message: "SKU already exists",
+        });
+      }
+    }
+
+    // Prepare update object
+    const updateData: any = {};
+
+    if (name !== undefined) updateData.name = name.trim();
+    if (sku !== undefined) updateData.sku = normalizedSKU;
+    if (description !== undefined) updateData.description = description;
+    if (brand !== undefined) updateData.brand = brand;
+    if (costPrice !== undefined) updateData.costPrice = Number(costPrice);
+    if (sellingPrice !== undefined) updateData.sellingPrice = Number(sellingPrice);
+    if (unit !== undefined) updateData.unit = unit;
+    if (status !== undefined) updateData.status = status;
+
+    const updatedProduct = await ProductModel.findByIdAndUpdate(
+      id,
+      updateData,
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+
+    return res.status(200).json({
+      message: "Product updated successfully",
+      data: updatedProduct,
+    });
+  } catch (error: any) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "SKU already exists",
+      });
+    }
+
+    return res.status(500).json({
+      message: "Failed to update product",
+      error: error.message,
+    });
+  }
+};
+
+// DELETE PRODUCT
+export const deleteProduct = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid product ID",
+      });
     }
 
     const product = await ProductModel.findByIdAndDelete(id);
 
     if (!product) {
-      return res.status(404).json({ message: "Product not found" });
-    }
-
-    res.status(200).json({ message: "Product deleted successfully" });
-  } catch (error) {
-    res.status(500).json({ message: "Failed to delete product" });
-  }
-};
-
-
-export const updateProductStatus = async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { status } = req.body;
-
-    if (!mongoose.isValidObjectId(id)) {
-      return res.status(400).json({ message: "Invalid product id" });
-    }
-
-    if (!["active", "inactive"].includes(status)) {
-      return res.status(400).json({
-        message: "Status must be active or inactive",
+      return res.status(404).json({
+        message: "Product not found",
       });
     }
 
-    const product = await ProductModel.findByIdAndUpdate(
-      id,
-      { status },
-      { new: true }
-    );
+    return res.status(200).json({
+      message: "Product deleted successfully",
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      message: "Failed to delete product",
+      error: error.message,
+    });
+  }
+};
 
-    if (!product) {
-      return res.status(404).json({ message: "Product not found" });
+// BULK DELETE PRODUCTS
+export const bulkDeleteProduct = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    const { ids } = req.body;
+
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({
+        message: "IDs array is required",
+      });
     }
 
-    res.status(200).json({
-      message: "Status updated successfully",
-      data: product,
+    const invalidIds = ids.filter(
+      (id: string) => !mongoose.Types.ObjectId.isValid(id),
+    );
+
+    if (invalidIds.length > 0) {
+      return res.status(400).json({
+        message: "One or more product IDs are invalid",
+        invalidIds,
+      });
+    }
+
+    const result = await ProductModel.deleteMany({
+      _id: { $in: ids },
     });
-  } catch (error) {
-    res.status(500).json({ message: "Failed to update product status" });
+
+    if (result.deletedCount === 0) {
+      return res.status(404).json({
+        message: "No products found to delete",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Products deleted successfully",
+      deletedCount: result.deletedCount,
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      message: "Failed to delete products",
+      error: error.message,
+    });
   }
 };

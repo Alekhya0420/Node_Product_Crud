@@ -1,10 +1,11 @@
+
 import { Schema, model, Document, Types } from "mongoose";
 
 export interface InventoryDocument extends Document {
   productId: Types.ObjectId;
   quantity: number;
   minThreshold: number;
-  status: "in_stock" | "out_of_stock"| "low_stock";
+  status: "in_stock" | "out_of_stock" | "low_stock";
 }
 
 const inventorySchema = new Schema<InventoryDocument>(
@@ -30,14 +31,14 @@ const inventorySchema = new Schema<InventoryDocument>(
 
     status: {
       type: String,
-      enum: ["in_stock", "out_of_stock","low_stock"],
+      enum: ["in_stock", "out_of_stock", "low_stock"],
       default: "in_stock",
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 export const InventoryModel = model<InventoryDocument>(
   "Inventory",
-  inventorySchema
+  inventorySchema,
 );
