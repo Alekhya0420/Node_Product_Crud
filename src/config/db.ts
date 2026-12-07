@@ -1,5 +1,4 @@
 import mongoose from "mongoose";
-const MONGO_URI="mongodb+srv://Alekhya:xjqzKfIChqPTPooi@cluster0.jojzp.mongodb.net/ecommerce"
 export const connectDB = async () => {
   try {
     await mongoose.connect(process.env.MONGO_URI as string);
