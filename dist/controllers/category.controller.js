@@ -6,6 +6,20 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.bulkDeleteCategory = exports.deleteCategory = exports.updateCategory = exports.getCategoryById = exports.getCategories = exports.createCategory = void 0;
 const mongoose_1 = __importDefault(require("mongoose"));
 const category_model_1 = require("../models/category.model");
+const client_1 = require("../redis/client");
+const CATEGORY_CACHE_KEY = "ecommerce:categories";
+const CATEGORY_CACHE_SECONDS = 300;
+// Clear all cached pages/searches after a successful category change.
+async function clearCategoryCache() {
+    if (!client_1.redisClient.isReady)
+        return;
+    try {
+        await client_1.redisClient.del(CATEGORY_CACHE_KEY);
+    }
+    catch {
+        console.warn("Could not clear category cache; it will expire automatically.");
+    }
+}
 // CREATE CATEGORY
 const createCategory = async (req, res) => {
     try {
@@ -28,6 +42,7 @@ const createCategory = async (req, res) => {
             name: normalizedName,
             description,
         });
+        await clearCategoryCache();
         return res.status(201).json({
             message: "Category created successfully",
             data: category,
@@ -65,6 +80,18 @@ const getCategories = async (req, res) => {
         if (status === "active" || status === "inactive") {
             filter.status = status;
         }
+        // Different pages, limits, and filters need separate cached responses.
+        const cacheField = JSON.stringify({ page, limit, filter });
+        if (client_1.redisClient.isReady) {
+            try {
+                const cached = await client_1.redisClient.hGet(CATEGORY_CACHE_KEY, cacheField);
+                if (cached)
+                    return res.status(200).json(JSON.parse(cached));
+            }
+            catch {
+                // Redis is optional. Continue with MongoDB on cache errors.
+            }
+        }
         const [categories, totalData] = await Promise.all([
             category_model_1.CategoryModel.find(filter)
                 .sort({ createdAt: -1 })
@@ -72,14 +99,26 @@ const getCategories = async (req, res) => {
                 .limit(limit),
             category_model_1.CategoryModel.countDocuments(filter),
         ]);
-        return res.status(200).json({
+        const response = {
             message: "Categories fetched successfully",
             page,
             limit,
             totalData,
             totalPages: Math.ceil(totalData / limit),
             data: categories,
-        });
+        };
+        if (client_1.redisClient.isReady) {
+            try {
+                await client_1.redisClient.multi()
+                    .hSet(CATEGORY_CACHE_KEY, cacheField, JSON.stringify(response))
+                    .expire(CATEGORY_CACHE_KEY, CATEGORY_CACHE_SECONDS, "NX")
+                    .exec();
+            }
+            catch {
+                // Still return MongoDB data if Redis cannot store it.
+            }
+        }
+        return res.status(200).json(response);
     }
     catch (error) {
         return res.status(500).json({
@@ -162,6 +201,7 @@ const updateCategory = async (req, res) => {
             new: true,
             runValidators: true,
         });
+        await clearCategoryCache();
         return res.status(200).json({
             message: "Category updated successfully",
             data: updatedCategory,
@@ -195,6 +235,7 @@ const deleteCategory = async (req, res) => {
                 message: "Category not found",
             });
         }
+        await clearCategoryCache();
         return res.status(200).json({
             message: "Category deleted successfully",
         });
@@ -231,6 +272,7 @@ const bulkDeleteCategory = async (req, res) => {
                 message: "No categories found to delete",
             });
         }
+        await clearCategoryCache();
         return res.status(200).json({
             message: "Categories deleted successfully",
             deletedCount: result.deletedCount,

@@ -4,7 +4,7 @@ import { createSocketServer } from "./socket/socket.server";
 import express, { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import productRoutes from './routes/product.routes';
-import authRoutes from './Authcontext/auth.routes'
+import authRoutes from './routes/auth.routes'
 import categoryRoutes from './routes/category.routes'
 import inventoryRoutes from './routes/inventory.routes'
 import dashboardRoutes from './routes/dashboard.routes'
@@ -12,6 +12,7 @@ import OrderRoutes from './routes/user/order.routes'
 import CartRoutes from './routes/user/cart.routes'
 import chatRoutes from './routes/socket/socket.routes'
 import { connectDB } from "./config/db";
+import { connectRedis, disconnectRedis } from "./redis/client";
 
 const app = express();
 const PORT = 3000;
@@ -41,8 +42,10 @@ app.use('/chat',chatRoutes);
 const startServer = async () => {
   try {
     await connectDB();
+    void connectRedis();
 
     const server = createSocketServer(app);
+    server.on("close", disconnectRedis);
 
     server.listen(PORT, () => {
       console.log(`🚀 Server running on http://localhost:${PORT}`);

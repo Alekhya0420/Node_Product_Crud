@@ -8,7 +8,7 @@ dotenv_1.default.config({ path: ".env" });
 const socket_server_1 = require("./socket/socket.server");
 const express_1 = __importDefault(require("express"));
 const product_routes_1 = __importDefault(require("./routes/product.routes"));
-const auth_routes_1 = __importDefault(require("./Authcontext/auth.routes"));
+const auth_routes_1 = __importDefault(require("./routes/auth.routes"));
 const category_routes_1 = __importDefault(require("./routes/category.routes"));
 const inventory_routes_1 = __importDefault(require("./routes/inventory.routes"));
 const dashboard_routes_1 = __importDefault(require("./routes/dashboard.routes"));
@@ -16,6 +16,7 @@ const order_routes_1 = __importDefault(require("./routes/user/order.routes"));
 const cart_routes_1 = __importDefault(require("./routes/user/cart.routes"));
 const socket_routes_1 = __importDefault(require("./routes/socket/socket.routes"));
 const db_1 = require("./config/db");
+const client_1 = require("./redis/client");
 const app = (0, express_1.default)();
 const PORT = 3000;
 //const MONGO_URI = 'mongodb+srv://Alekhya:VesEL_ND77thuQV@cluster0.xel9zn0.mongodb.net/productDB?retryWrites=true&w=majority'
@@ -38,7 +39,9 @@ app.use('/chat', socket_routes_1.default);
 const startServer = async () => {
     try {
         await (0, db_1.connectDB)();
+        void (0, client_1.connectRedis)();
         const server = (0, socket_server_1.createSocketServer)(app);
+        server.on("close", client_1.disconnectRedis);
         server.listen(PORT, () => {
             console.log(`🚀 Server running on http://localhost:${PORT}`);
         });
