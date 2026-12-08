@@ -1,10 +1,10 @@
 const { test, after, mock } = require('node:test');
 const assert = require('node:assert/strict');
-const service = require('../dist/services/auth-session.service');
-// Isolate routing/permissions. Session verification has its own integration tests.
+const service = require('../dist/Authcontext/auth.service');
+// Isolate routing/permissions. Token verification is covered in auth.test.js.
 mock.method(service, 'authenticateAccessToken', async token => {
   if (!['admin', 'user'].includes(token)) throw new Error('Invalid token');
-  return { id: 'test-account', role: token, sessionId: 'test-session', familyId: 'test-family' };
+  return { id: 'test-account', role: token };
 });
 for (const name of ['product', 'category', 'inventory', 'dashboard']) {
   const controllers = require(`../dist/controllers/${name}.controller`);

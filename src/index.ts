@@ -4,7 +4,7 @@ import { createSocketServer } from "./socket/socket.server";
 import express, { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import productRoutes from './routes/product.routes';
-import authRoutes from './routes/auth.routes'
+import authRoutes from './Authcontext/auth.routes'
 import categoryRoutes from './routes/category.routes'
 import inventoryRoutes from './routes/inventory.routes'
 import dashboardRoutes from './routes/dashboard.routes'

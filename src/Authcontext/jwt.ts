@@ -5,8 +5,7 @@ import mongoose from "mongoose";
 export interface AuthTokenClaims extends JwtPayload {
   id: string;
   role: "admin" | "user";
-  sessionId: string;
-  familyId: string;
+  tokenVersion: number;
   tokenType: "access" | "refresh";
   jti: string;
   exp: number;
@@ -15,8 +14,7 @@ export interface AuthTokenClaims extends JwtPayload {
 export interface TokenIdentity {
   id: string;
   role: "admin" | "user";
-  sessionId: string;
-  familyId: string;
+  tokenVersion: number;
 }
 
 export const generateAccessToken = (payload: TokenIdentity) =>
@@ -34,12 +32,11 @@ export const verifyAuthToken = (token: string, type: "access" | "refresh"): Auth
   const claims = jwt.verify(token, secret, { algorithms: ["HS256"] });
   if (typeof claims === "string" || claims.tokenType !== type ||
       !mongoose.isObjectIdOrHexString(claims.id) ||
-      !mongoose.isObjectIdOrHexString(claims.sessionId) ||
-      typeof claims.familyId !== "string" || !claims.familyId ||
       !["admin", "user"].includes(claims.role) ||
       typeof claims.exp !== "number" ||
+      !Number.isSafeInteger(claims.tokenVersion) || claims.tokenVersion < 0 ||
       (type === "refresh" && typeof claims.jti !== "string")) {
-    throw new Error("Invalid token claims");
+    throw new jwt.JsonWebTokenError("Invalid token claims");
   }
   return claims as AuthTokenClaims;
 };

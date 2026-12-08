@@ -2,7 +2,7 @@ import http from "http";
 import { Server } from "socket.io";
 import { Express } from "express";
 import { registerChatHandlers } from "./chat.socket";
-import { authenticateAccessToken, sessionEvents } from "../services/auth-session.service";
+import { authenticateAccessToken } from "../Authcontext/auth.service";
 
 export const createSocketServer = (app: Express) => {
   const server = http.createServer(app);
@@ -19,18 +19,7 @@ export const createSocketServer = (app: Express) => {
     }
   });
 
-  const revokeUser = (id: string) => { io.in(`auth:user:${id}`).disconnectSockets(true); };
-  const revokeFamily = (id: string) => { io.in(`auth:family:${id}`).disconnectSockets(true); };
-  sessionEvents.on("revoke-user", revokeUser);
-  sessionEvents.on("revoke-family", revokeFamily);
-  server.on("close", () => {
-    sessionEvents.off("revoke-user", revokeUser);
-    sessionEvents.off("revoke-family", revokeFamily);
-  });
-
   io.on("connection", socket => {
-    socket.join(`auth:user:${socket.data.user.id}`);
-    socket.join(`auth:family:${socket.data.user.familyId}`);
     // Reconnect with a refreshed access token after the current token expires.
     const timer = setTimeout(() => socket.disconnect(true), Math.max(0, socket.data.user.exp * 1000 - Date.now()));
     timer.unref();
@@ -40,7 +29,7 @@ export const createSocketServer = (app: Express) => {
         socket.data.user = await authenticateAccessToken(socket.handshake.auth.token);
         next();
       } catch {
-        next(new Error("Session expired or revoked"));
+        next(new Error("Access token expired or invalid"));
         socket.disconnect(true);
       }
     });

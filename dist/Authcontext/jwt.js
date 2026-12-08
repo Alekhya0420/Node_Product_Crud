@@ -20,12 +20,11 @@ const verifyAuthToken = (token, type) => {
     const claims = jsonwebtoken_1.default.verify(token, secret, { algorithms: ["HS256"] });
     if (typeof claims === "string" || claims.tokenType !== type ||
         !mongoose_1.default.isObjectIdOrHexString(claims.id) ||
-        !mongoose_1.default.isObjectIdOrHexString(claims.sessionId) ||
-        typeof claims.familyId !== "string" || !claims.familyId ||
         !["admin", "user"].includes(claims.role) ||
         typeof claims.exp !== "number" ||
+        !Number.isSafeInteger(claims.tokenVersion) || claims.tokenVersion < 0 ||
         (type === "refresh" && typeof claims.jti !== "string")) {
-        throw new Error("Invalid token claims");
+        throw new jsonwebtoken_1.default.JsonWebTokenError("Invalid token claims");
     }
     return claims;
 };

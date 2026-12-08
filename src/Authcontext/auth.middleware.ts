@@ -1,12 +1,10 @@
 import { Request, Response, NextFunction } from "express";
-import { authenticateAccessToken } from "../services/auth-session.service";
+import { authenticateAccessToken } from "./auth.service";
 
 export interface AuthRequest extends Request {
   user?: {
     id: string;
     role: "admin" | "user";
-    sessionId: string;
-    familyId: string;
   };
 }
 
@@ -19,6 +17,6 @@ export const authMiddleware = async (req: AuthRequest, res: Response, next: Next
     req.user = await authenticateAccessToken(authHeader.slice(7));
     next();
   } catch {
-    return res.status(401).json({ message: "Invalid, expired or revoked session" });
+    return res.status(401).json({ message: "Invalid or expired access token" });
   }
 };

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { getMessages,getAllConversations } from "../../controllers/socket/socket.controller";
-import { authMiddleware } from "../../middlewares/auth.middleware";
-import { authorize } from "../../middlewares/role.middlewares";
+import { authMiddleware } from "../../Authcontext/auth.middleware";
+import { authorize } from "../../Authcontext/role.middlewares";
 
 const router = Router();
 

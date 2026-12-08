@@ -4,7 +4,7 @@ import { CartModel } from "../../models/user/cart.module";
 import { OrderModel, OrderDocument } from "../../models/user/order.model";
 import { InventoryModel } from "../../models/inventory.model";
 import { ProductModel } from "../../models/product.model";
-import { AuthRequest } from "../../middlewares/auth.middleware";
+import { AuthRequest } from "../../Authcontext/auth.middleware";
 import { calculateStatus } from "../../helper/calculate.inventory";
 
 class CheckoutError extends Error {

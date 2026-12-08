@@ -23,6 +23,8 @@ const userSchema = new mongoose_1.Schema({
         enum: ["admin", "user"],
         default: "user",
     },
+    refreshTokenHash: { type: String, select: false },
+    tokenVersion: { type: Number, default: 0 },
     resetPasswordToken: String,
     resetPasswordExpiry: Date,
     otp: String,

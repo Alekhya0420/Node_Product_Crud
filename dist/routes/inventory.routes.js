@@ -2,8 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const inventory_controller_1 = require("../controllers/inventory.controller");
-const auth_middleware_1 = require("../middlewares/auth.middleware");
-const role_middlewares_1 = require("../middlewares/role.middlewares");
+const auth_middleware_1 = require("../Authcontext/auth.middleware");
+const role_middlewares_1 = require("../Authcontext/role.middlewares");
 const router = (0, express_1.Router)();
 /* Inventory access is admin-only. */
 router.get("/getAllInventories", auth_middleware_1.authMiddleware, (0, role_middlewares_1.authorize)("admin"), inventory_controller_1.getInventories);

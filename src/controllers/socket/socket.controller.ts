@@ -2,7 +2,7 @@ import { Request,Response } from "express";
 import { MessageModel } from "../../models/socket/message.models";
 import { ConversationModel } from "../../models/socket/conversation.model";
 import mongoose from "mongoose";
-import { AuthRequest } from "../../middlewares/auth.middleware";
+import { AuthRequest } from "../../Authcontext/auth.middleware";
 
 export const getMessages = async (req: AuthRequest, res: Response) => {
   try {

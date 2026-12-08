@@ -2,9 +2,9 @@ import { Router } from "express";
 import {
   getDashboardSummary,
 } from "../controllers/dashboard.controller";
-import { authMiddleware } from "../middlewares/auth.middleware";
+import { authMiddleware } from "../Authcontext/auth.middleware";
 
-import { authorize } from "../middlewares/role.middlewares";
+import { authorize } from "../Authcontext/role.middlewares";
 
 const router = Router();
 

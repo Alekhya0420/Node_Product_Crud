@@ -1,9 +1,8 @@
 import { Request, Response } from "express";
 import { UserModel } from "../models/user.model";
-import { hashPassword, comparePassword } from "../utils/hash";
-import { createLoginSession, rotateRefreshToken, revokeAllUserSessions } from "../services/auth-session.service";
-import { AuthRequest } from "../middlewares/auth.middleware";
-import { AuthSessionModel } from "../models/auth-session.model";
+import { hashPassword, comparePassword } from "../Authcontext/hash";
+import { createLoginTokens, rotateRefreshToken, invalidateTokens } from "../Authcontext/auth.service";
+import { AuthRequest } from "../Authcontext/auth.middleware";
 import { sendMail } from "../utils/mail";
 import { ConversationModel } from "../models/socket/conversation.model";
 
@@ -67,7 +66,7 @@ export const login = async (req: Request, res: Response) => {
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
-    const pair = await createLoginSession({ id: user.id, role: user.role }, req.get("user-agent") || "");
+    const pair = await createLoginTokens({ id: user.id, role: user.role });
     res.set("Cache-Control", "no-store");
 
     return res.status(200).json({
@@ -95,31 +94,20 @@ export const refreshToken = async (req: Request, res: Response) => {
     res.set("Cache-Control", "no-store");
     return res.status(200).json(pair);
   } catch (error) {
-    if (error instanceof Error && ["JsonWebTokenError", "TokenExpiredError", "NotBeforeError", "SessionAuthError"].includes(error.name)) {
+    if (error instanceof Error && ["JsonWebTokenError", "TokenExpiredError", "NotBeforeError", "AuthError"].includes(error.name)) {
       return res.status(401).json({ message: "Invalid, expired or reused refresh token. Login again" });
     }
     return res.status(500).json({ message: "Token refresh failed" });
   }
 };
 
-/** Logout means revoke every browser/device session for this account. */
+/** Clear refresh credentials and invalidate issued tokens immediately. */
 export const logout = async (req: AuthRequest, res: Response) => {
   try {
-    await revokeAllUserSessions(req.user!.id);
-    return res.status(200).json({ message: "Logged out from all sessions" });
+    await invalidateTokens(req.user!.id);
+    return res.status(200).json({ message: "Logged out successfully" });
   } catch {
     return res.status(500).json({ message: "Logout failed" });
-  }
-};
-
-export const getSessions = async (req: AuthRequest, res: Response) => {
-  try {
-    const sessions = await AuthSessionModel.find({
-      userId: req.user!.id, revoked: false, expiresAt: { $gt: new Date() },
-    }).select("_id familyId userAgent lastActiveAt expiresAt createdAt").sort({ createdAt: -1 });
-    return res.status(200).json({ data: sessions, currentSessionId: req.user!.sessionId });
-  } catch {
-    return res.status(500).json({ message: "Failed to fetch sessions" });
   }
 };
 
@@ -228,7 +216,7 @@ export const resetPassword = async (req: Request, res: Response) => {
 
     await user.save();
 
-    await revokeAllUserSessions(user.id);
+    await invalidateTokens(user.id);
 
     return res.status(200).json({
       message: "Password reset successful",

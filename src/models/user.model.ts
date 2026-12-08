@@ -5,6 +5,8 @@ export interface UserDocument extends Document {
   email: string;
   password: string;
   role: "admin" | "user";  
+  refreshTokenHash?: string;
+  tokenVersion: number;
   resetPasswordToken?: string;
   resetPasswordExpiry?: Date;
   otpVerified?: boolean;
@@ -38,6 +40,8 @@ const userSchema = new Schema<UserDocument>(
       default: "user",
     },
 
+    refreshTokenHash: { type: String, select: false },
+    tokenVersion: { type: Number, default: 0 },
     resetPasswordToken: String,
     resetPasswordExpiry: Date,
     otp: String,

@@ -1,10 +1,9 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.showProfile = exports.resetPassword = exports.verifyOtp = exports.forgotPasswordOTP = exports.getSessions = exports.logout = exports.refreshToken = exports.login = exports.register = void 0;
+exports.showProfile = exports.resetPassword = exports.verifyOtp = exports.forgotPasswordOTP = exports.logout = exports.refreshToken = exports.login = exports.register = void 0;
 const user_model_1 = require("../models/user.model");
-const hash_1 = require("../utils/hash");
-const auth_session_service_1 = require("../services/auth-session.service");
-const auth_session_model_1 = require("../models/auth-session.model");
+const hash_1 = require("../Authcontext/hash");
+const auth_service_1 = require("../Authcontext/auth.service");
 const mail_1 = require("../utils/mail");
 const conversation_model_1 = require("../models/socket/conversation.model");
 /** REGISTER */
@@ -57,7 +56,7 @@ const login = async (req, res) => {
         if (!isMatch) {
             return res.status(401).json({ message: "Invalid credentials" });
         }
-        const pair = await (0, auth_session_service_1.createLoginSession)({ id: user.id, role: user.role }, req.get("user-agent") || "");
+        const pair = await (0, auth_service_1.createLoginTokens)({ id: user.id, role: user.role });
         res.set("Cache-Control", "no-store");
         return res.status(200).json({
             statusCode: 200,
@@ -81,41 +80,29 @@ const refreshToken = async (req, res) => {
         if (typeof token !== "string" || !token) {
             return res.status(401).json({ message: "Refresh token required" });
         }
-        const pair = await (0, auth_session_service_1.rotateRefreshToken)(token);
+        const pair = await (0, auth_service_1.rotateRefreshToken)(token);
         res.set("Cache-Control", "no-store");
         return res.status(200).json(pair);
     }
     catch (error) {
-        if (error instanceof Error && ["JsonWebTokenError", "TokenExpiredError", "NotBeforeError", "SessionAuthError"].includes(error.name)) {
+        if (error instanceof Error && ["JsonWebTokenError", "TokenExpiredError", "NotBeforeError", "AuthError"].includes(error.name)) {
             return res.status(401).json({ message: "Invalid, expired or reused refresh token. Login again" });
         }
         return res.status(500).json({ message: "Token refresh failed" });
     }
 };
 exports.refreshToken = refreshToken;
-/** Logout means revoke every browser/device session for this account. */
+/** Clear refresh credentials and invalidate issued tokens immediately. */
 const logout = async (req, res) => {
     try {
-        await (0, auth_session_service_1.revokeAllUserSessions)(req.user.id);
-        return res.status(200).json({ message: "Logged out from all sessions" });
+        await (0, auth_service_1.invalidateTokens)(req.user.id);
+        return res.status(200).json({ message: "Logged out successfully" });
     }
     catch {
         return res.status(500).json({ message: "Logout failed" });
     }
 };
 exports.logout = logout;
-const getSessions = async (req, res) => {
-    try {
-        const sessions = await auth_session_model_1.AuthSessionModel.find({
-            userId: req.user.id, revoked: false, expiresAt: { $gt: new Date() },
-        }).select("_id familyId userAgent lastActiveAt expiresAt createdAt").sort({ createdAt: -1 });
-        return res.status(200).json({ data: sessions, currentSessionId: req.user.sessionId });
-    }
-    catch {
-        return res.status(500).json({ message: "Failed to fetch sessions" });
-    }
-};
-exports.getSessions = getSessions;
 /** FORGOT PASSWORD */
 const forgotPasswordOTP = async (req, res) => {
     try {
@@ -205,7 +192,7 @@ const resetPassword = async (req, res) => {
         user.otpExpiry = undefined;
         user.otpVerified = false;
         await user.save();
-        await (0, auth_session_service_1.revokeAllUserSessions)(user.id);
+        await (0, auth_service_1.invalidateTokens)(user.id);
         return res.status(200).json({
             message: "Password reset successful",
         });

@@ -2,7 +2,7 @@ import { Response } from "express";
 import mongoose from "mongoose";
 import { CartModel } from "../../models/user/cart.module";
 import { ProductModel } from "../../models/product.model";
-import { AuthRequest } from "../../middlewares/auth.middleware";
+import { AuthRequest } from "../../Authcontext/auth.middleware";
 
 const validProductId = (value: unknown): value is string =>
   typeof value === "string" && mongoose.isObjectIdOrHexString(value);

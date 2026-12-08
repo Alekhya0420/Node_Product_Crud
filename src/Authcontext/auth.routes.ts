@@ -7,11 +7,10 @@ import {
   forgotPasswordOTP,
   resetPassword,
   verifyOtp,
-  getSessions,
   showProfile
 } from "../controllers/auth.controller";
 
-import { authMiddleware } from "../middlewares/auth.middleware";
+import { authMiddleware } from "./auth.middleware";
 
 const router = Router();
 
@@ -23,6 +22,5 @@ router.post("/forgot-password", forgotPasswordOTP);
 router.post("/verify-otp", verifyOtp);
 router.post("/reset-password", resetPassword);
 router.get("/profile", authMiddleware, showProfile);
-router.get("/sessions", authMiddleware, getSessions);
 
 export default router;

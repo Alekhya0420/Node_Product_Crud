@@ -8,7 +8,7 @@ dotenv_1.default.config({ path: ".env" });
 const socket_server_1 = require("./socket/socket.server");
 const express_1 = __importDefault(require("express"));
 const product_routes_1 = __importDefault(require("./routes/product.routes"));
-const auth_routes_1 = __importDefault(require("./routes/auth.routes"));
+const auth_routes_1 = __importDefault(require("./Authcontext/auth.routes"));
 const category_routes_1 = __importDefault(require("./routes/category.routes"));
 const inventory_routes_1 = __importDefault(require("./routes/inventory.routes"));
 const dashboard_routes_1 = __importDefault(require("./routes/dashboard.routes"));

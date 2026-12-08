@@ -2,8 +2,8 @@ const { test, after, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
-// These tests isolate route authorization; session persistence is covered in auth-session.test.js.
-const authService = require('../dist/services/auth-session.service');
+// These tests isolate route authorization; token handling is covered in auth.test.js.
+const authService = require('../dist/Authcontext/auth.service');
 mock.method(authService, 'authenticateAccessToken', async token => jwt.verify(token, process.env.ACCESS_TOKEN_SECRET));
 const router = require('../dist/routes/socket/socket.routes').default;
 const { ConversationModel } = require('../dist/models/socket/conversation.model');
